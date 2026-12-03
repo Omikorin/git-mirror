@@ -15,7 +15,7 @@ RUN apk update && apk upgrade && \
     apk add --no-cache git git-lfs openssh && \
     git lfs install && \
     addgroup -S -g 1001 gitmirror && \
-    adduser -S -D -H -u 1001 -G gitmirror gitmirror
+    adduser -S -D -u 1001 -G gitmirror gitmirror
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod 0755 /entrypoint.sh
