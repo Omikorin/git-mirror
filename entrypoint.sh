@@ -94,7 +94,9 @@ setup_https() {
 
   log_info "Setting up HTTPS credentials..."
 
-  # The helper is passed to Git as command-scoped config and is evaluated dynamically.
+  # shellcheck disable=SC2016
+  # We intentionally use single quotes so the variables are evaluated dynamically
+  # by Git in memory, keeping the plaintext token off the disk.
   CREDENTIAL_HELPER='!f() { printf "username=%s\n" "$INPUT_GIT_USERNAME"; printf "password=%s\n" "$INPUT_GIT_TOKEN"; }; f'
 }
 
