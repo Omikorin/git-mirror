@@ -13,18 +13,9 @@ LABEL com.github.actions.name="Git Mirror" \
 
 RUN apk update && apk upgrade && \
     apk add --no-cache git git-lfs openssh && \
-    git lfs install && \
-    addgroup -S -g 1001 gitmirror && \
-    adduser -S -D -u 1001 -G gitmirror gitmirror && \
-    mkdir -p /home/gitmirror && \
-    chown gitmirror:gitmirror /home/gitmirror
+    git lfs install
 
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /entrypoint.sh
-
-ENV HOME=/home/gitmirror \
-    TMPDIR=/tmp
-
-USER gitmirror
+RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
