@@ -7,6 +7,7 @@ set -eu
 # Use a secure temporary directory instead of risking user's $HOME/.ssh
 SSH_PATH="$(mktemp -d)"
 REMOTE_NAME="mirror"
+CREDENTIAL_HELPER=""
 
 # Normalize inputs
 OPT_DRY_RUN=$(echo "${INPUT_DRY_RUN:-false}" | tr '[:upper:]' '[:lower:]')
@@ -55,10 +56,6 @@ validate_inputs() {
 setup_workspace() {
   # Fix CVE-2022-24765 false positive for GitHub Actions runner
   git config --global --add safe.directory '*'
-
-  # Ensure idempotency in case of local testing or container reuse
-  git remote remove "$REMOTE_NAME" 2>/dev/null || true
-  git remote add "$REMOTE_NAME" "$INPUT_TARGET_REPO"
 }
 
 setup_ssh() {
@@ -97,12 +94,18 @@ setup_https() {
 
   log_info "Setting up HTTPS credentials..."
 
-  # Use --local to keep credentials scoped to the repo
-  # shellcheck disable=SC2016
-  # We intentionally use single quotes so the variables are evaluated dynamically
-  # by Git in memory, keeping the plaintext token off the disk.
-  git config --local credential.helper \
-    '!f() { printf "username=%s\n" "$INPUT_GIT_USERNAME"; printf "password=%s\n" "$INPUT_GIT_TOKEN"; }; f'
+  # The helper is passed to Git as command-scoped config and is evaluated dynamically.
+  CREDENTIAL_HELPER='!f() { printf "username=%s\n" "$INPUT_GIT_USERNAME"; printf "password=%s\n" "$INPUT_GIT_TOKEN"; }; f'
+}
+
+git_with_remote() {
+  if [ -n "$CREDENTIAL_HELPER" ]; then
+    git -c "remote.$REMOTE_NAME.url=$INPUT_TARGET_REPO" \
+      -c credential.helper= \
+      -c "credential.helper=$CREDENTIAL_HELPER" "$@"
+  else
+    git -c "remote.$REMOTE_NAME.url=$INPUT_TARGET_REPO" "$@"
+  fi
 }
 
 push_lfs() {
@@ -115,7 +118,7 @@ push_lfs() {
     log_info "Dry run enabled: Skipping LFS push."
   else
     log_info "Pushing LFS objects to mirror..."
-    git lfs push "$REMOTE_NAME" --all
+    git_with_remote lfs push "$REMOTE_NAME" --all
   fi
 }
 
@@ -155,14 +158,14 @@ push_refs() {
     REFSPEC_TAGS="+refs/tags/*:refs/tags/*"
 
     # shellcheck disable=SC2086
-    git push "$REMOTE_NAME" $PUSH_ARGS "$REFSPEC_BRANCHES" "$REFSPEC_TAGS"
+    git_with_remote push "$REMOTE_NAME" $PUSH_ARGS "$REFSPEC_BRANCHES" "$REFSPEC_TAGS"
   else
     log_info "FORCE PUSH ENABLED: Performing an exact mirror..."
 
     REFSPEC_TAGS="refs/tags/*:refs/tags/*"
 
     # shellcheck disable=SC2086
-    git push "$REMOTE_NAME" $PUSH_ARGS --force --prune "$REFSPEC_BRANCHES" "$REFSPEC_TAGS"
+    git_with_remote push "$REMOTE_NAME" $PUSH_ARGS --force --prune "$REFSPEC_BRANCHES" "$REFSPEC_TAGS"
   fi
 }
 
