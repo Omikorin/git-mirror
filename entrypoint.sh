@@ -174,7 +174,7 @@ push_refs() {
 main() {
   trap cleanup EXIT
 
-  log_info "Running Git Mirror v1.4.1-dev (HOME=$HOME)"
+  log_info "Running Git Mirror v1.4.2 (HOME=$HOME)"
 
   validate_inputs
   setup_workspace
