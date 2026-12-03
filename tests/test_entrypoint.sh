@@ -7,6 +7,7 @@ TEST_ROOT=$(mktemp -d)
 FAKE_BIN="$TEST_ROOT/bin"
 PUSH_LOG="$TEST_ROOT/push-args"
 CONFIG_LOG="$TEST_ROOT/git-config-args"
+LFS_LOG="$TEST_ROOT/lfs-commands"
 REAL_GIT=$(command -v git)
 
 mkdir -p "$FAKE_BIN"
@@ -35,7 +36,15 @@ case "$1" in
     [ "${TEST_REF_EXISTS:-true}" = "true" ]
     ;;
   lfs)
-    exit 0
+    shift
+    case "$1" in
+      ls-files)
+        printf 'oid *sample.bin\n'
+        ;;
+      fetch|push)
+        printf 'lfs %s\n' "$*" >>"$GIT_LFS_LOG"
+        ;;
+    esac
     ;;
   push)
     shift
@@ -83,11 +92,13 @@ run_action() {
 
   : >"$PUSH_LOG"
   : >"$CONFIG_LOG"
+  : >"$LFS_LOG"
   env \
     "PATH=$FAKE_BIN:$PATH" \
     "REAL_GIT=$REAL_GIT" \
     "GIT_PUSH_LOG=$PUSH_LOG" \
     "GIT_CONFIG_LOG=$CONFIG_LOG" \
+    "GIT_LFS_LOG=$LFS_LOG" \
     "TEST_REF_EXISTS=$ref_exists" \
     INPUT_TARGET_REPO=local-test-target \
     INPUT_GIT_USERNAME=test-user \
@@ -103,6 +114,11 @@ run_action() {
 run_action true "" false next branch true
 assert_config_has remote.mirror.url=local-test-target
 assert_config_has 'credential.helper=!f()'
+grep -F -x 'lfs fetch --all origin' "$LFS_LOG" >/dev/null || fail "missing source LFS fetch"
+grep -F -x 'lfs push mirror --all' "$LFS_LOG" >/dev/null || fail "missing mirror LFS push"
+FETCH_LINE=$(grep -n -F 'lfs fetch --all origin' "$LFS_LOG" | cut -d: -f1)
+PUSH_LFS_LINE=$(grep -n -F 'lfs push mirror --all' "$LFS_LOG" | cut -d: -f1)
+[ "$FETCH_LINE" -lt "$PUSH_LFS_LINE" ] || fail "LFS objects were pushed before fetching"
 assert_has refs/remotes/origin/next:refs/heads/next
 assert_has +refs/tags/*:refs/tags/*
 assert_lacks refs/remotes/origin/*:refs/heads/*

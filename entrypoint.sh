@@ -119,6 +119,9 @@ push_lfs() {
   if [ "$OPT_DRY_RUN" = "true" ]; then
     log_info "Dry run enabled: Skipping LFS push."
   else
+    log_info "Fetching all LFS objects from source..."
+    git lfs fetch --all origin
+
     log_info "Pushing LFS objects to mirror..."
     git_with_remote lfs push "$REMOTE_NAME" --all
   fi
