@@ -15,7 +15,7 @@
     "helpers:pinGitHubActionDigestsToSemver",
 
     // schedule
-    "schedule:monthly",
+    "schedule:monthly"
     // ":maintainLockFilesMonthly" // with mise.lock only, does the same as regular update
   ],
   "rangeStrategy": "update-lockfile",
