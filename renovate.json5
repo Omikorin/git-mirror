@@ -16,7 +16,7 @@
 
     // schedule
     "schedule:monthly",
-    ":maintainLockFilesMonthly"
+    // ":maintainLockFilesMonthly" // with mise.lock only, does the same as regular update
   ],
   "rangeStrategy": "update-lockfile",
   "minimumReleaseAge": "7 days",
